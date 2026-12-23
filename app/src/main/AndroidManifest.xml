@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  XperiaPro Camera — AndroidManifest.xml
+  compileSdk = 35, targetSdk = 35 (Android 15), minSdk = 33
+  minSdk 33 нужен для: DynamicRangeProfiles (HLG10 / P010), CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION,
+  OutputConfiguration.setDynamicRangeProfile(), READ_MEDIA_* разрешений.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- ===================== Аппаратные возможности ===================== -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="true" />
+    <uses-feature android:name="android.hardware.camera" android:required="true" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.capability.manual_sensor" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.level.full" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="true" />
+    <!-- OpenGL ES 3.2 (Adreno 740 на Snapdragon 8 Gen 2) -->
+    <uses-feature android:glEsVersion="0x00030002" android:required="true" />
+    <!-- Vulkan — для вычислительного пайплайна слияния кадров (необязателен для установки) -->
+    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="false" />
+    <uses-feature android:name="android.hardware.vulkan.compute" android:version="0" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false" />
+
+    <!-- ===================== Разрешения ===================== -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Галерея внутри приложения (просмотр последних снимков/видео). Запись в MediaStore
+         собственных файлов на API 29+ разрешений не требует. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- Android 14+: частичный доступ к медиа ("Выбрать фото и видео") -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+
+    <!-- Геотеги EXIF (опционально, запрашивается в рантайме) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Удержание CPU во время финализации MP4/HEIC после выключения экрана -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Наследие: не запрашиваются на minSdk 33, оставлены для корректного merge сторонних библиотек -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"
+        tools:ignore="ScopedStorage" />
+
+    <!-- Видимость пакетов (Android 11+) для прямого шаринга в Instagram / TikTok -->
+    <queries>
+        <package android:name="com.instagram.android" />
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
+        <intent>
+            <action android:name="com.instagram.share.ADD_TO_STORY" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="video/mp4" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="image/*" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".XperiaCamApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:hardwareAccelerated="true"
+        android:largeHeap="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
+        android:appCategory="image"
+        android:theme="@style/Theme.XperiaCam"
+        tools:targetApi="35">
+
+        <!-- OpenGL/Vulkan-библиотеки производителя: доступ к libOpenCL.so / libcdsprpc.so (Qualcomm) -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
+
+        <!--
+          Android 15: edge-to-edge включён принудительно для targetSdk 35 —
+          инсеты (вырез/навигация) обрабатываются в Compose через WindowInsets.
+          Ориентация зафиксирована в portrait: поворот иконок делается в UI по датчику,
+          ориентация файла — по SENSOR_ORIENTATION + OrientationEventListener.
+        -->
+        <activity
+            android:name=".ui.CameraActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:resizeableActivity="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:colorMode="wideColorGamut"
+            android:windowSoftInputMode="adjustNothing"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:theme="@style/Theme.XperiaCam.Fullscreen"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Запуск как системная камера (аппаратная кнопка затвора Xperia / ярлыки) -->
+            <intent-filter>
+                <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.media.action.VIDEO_CAMERA" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.media.action.IMAGE_CAPTURE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.media.action.VIDEO_CAPTURE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Отдача файлов в Instagram/TikTok через content:// -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Профиль: включаем профилирование GPU-рендера только в debug через manifestPlaceholders -->
+        <profileable android:shell="true" tools:targetApi="29" />
+    </application>
+</manifest>
